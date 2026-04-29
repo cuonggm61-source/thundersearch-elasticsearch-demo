@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ ThunderSearch — Tìm Kiếm Thần Tốc với Elasticsearch</title>
+    <meta name="description" content="Demo tìm kiếm thần tốc với Elasticsearch: Fuzzy Search, Autocomplete, Highlighting, so sánh ES vs SQL">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Animated background -->
+    <div class="bg-grid"></div>
+
+    <!-- Hero Section -->
+    <header class="hero" id="hero">
+        <div class="hero-content">
+            <div class="logo-group">
+                <span class="logo-icon">⚡</span>
+                <h1 class="logo-text">ThunderSearch</h1>
+            </div>
+            <p class="tagline">Tìm Kiếm Thần Tốc với <span class="es-badge">Elasticsearch</span></p>
+
+            <!-- Search Bar -->
+            <div class="search-wrapper">
+                <div class="search-container" id="searchContainer">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                    </svg>
+                    <input type="text" id="searchInput" placeholder="Tìm kiếm sản phẩm... (thử gõ sai: &quot;latop&quot;, &quot;iphne&quot;, &quot;samsug&quot;)"
+                           autocomplete="off" spellcheck="false">
+                    <button class="clear-btn" id="clearBtn" title="Xóa">✕</button>
+                    <!-- Autocomplete Dropdown -->
+                    <div class="autocomplete-dropdown" id="autocomplete"></div>
+                </div>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="stats-row" id="statsRow">
+                <div class="stat-card">
+                    <span class="stat-icon">📦</span>
+                    <span class="stat-number" id="statProducts">—</span>
+                    <span class="stat-label">Sản phẩm</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">📂</span>
+                    <span class="stat-number" id="statCategories">—</span>
+                    <span class="stat-label">Danh mục</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">🏷️</span>
+                    <span class="stat-number" id="statBrands">—</span>
+                    <span class="stat-label">Thương hiệu</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">⭐</span>
+                    <span class="stat-number" id="statRating">—</span>
+                    <span class="stat-label">Rating TB</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+        <!-- Sidebar Filters -->
+        <aside class="filter-sidebar" id="filterSidebar">
+            <div class="sidebar-header">
+                <h3>🔧 Bộ lọc</h3>
+                <button class="reset-filters-btn" id="resetFilters">Xóa lọc</button>
+            </div>
+
+            <!-- Category Filter -->
+            <div class="filter-group">
+                <h4 class="filter-title" data-toggle="catList">
+                    📂 Danh mục <span class="toggle-icon">▾</span>
+                </h4>
+                <div class="filter-list" id="catList"></div>
+            </div>
+
+            <!-- Brand Filter -->
+            <div class="filter-group">
+                <h4 class="filter-title" data-toggle="brandList">
+                    🏷️ Thương hiệu <span class="toggle-icon">▾</span>
+                </h4>
+                <div class="filter-list" id="brandList"></div>
+            </div>
+
+            <!-- Price Range Filter -->
+            <div class="filter-group">
+                <h4 class="filter-title">💰 Khoảng giá</h4>
+                <div class="price-range-buttons" id="priceRangeButtons"></div>
+            </div>
+
+            <!-- Rating Filter -->
+            <div class="filter-group">
+                <h4 class="filter-title">⭐ Đánh giá tối thiểu</h4>
+                <div class="rating-filter" id="ratingFilter">
+                    <button class="rating-btn" data-rating="0">Tất cả</button>
+                    <button class="rating-btn" data-rating="3">3+ ⭐</button>
+                    <button class="rating-btn" data-rating="3.5">3.5+ ⭐</button>
+                    <button class="rating-btn" data-rating="4">4+ ⭐</button>
+                    <button class="rating-btn" data-rating="4.5">4.5+ ⭐</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Results Section -->
+        <section class="results-section">
+            <!-- Results Header -->
+            <div class="results-header" id="resultsHeader">
+                <div class="results-info">
+                    <span id="resultCount">Nhập từ khóa để tìm kiếm</span>
+                    <span class="es-time" id="esTime"></span>
+                </div>
+                <div class="sort-group">
+                    <label for="sortSelect">Sắp xếp:</label>
+                    <select id="sortSelect">
+                        <option value="relevance">Liên quan nhất</option>
+                        <option value="price_asc">Giá tăng dần</option>
+                        <option value="price_desc">Giá giảm dần</option>
+                        <option value="rating">Rating cao nhất</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Product Grid -->
+            <div class="product-grid" id="productGrid">
+                <div class="empty-state" id="emptyState">
+                    <span class="empty-icon">🔍</span>
+                    <p>Hãy nhập từ khóa để bắt đầu tìm kiếm!</p>
+                    <div class="demo-hints">
+                        <p>💡 <strong>Thử ngay:</strong></p>
+                        <div class="hint-chips">
+                            <button class="hint-chip" data-query="laptop gaming">laptop gaming</button>
+                            <button class="hint-chip" data-query="tai nghe chống ồn">tai nghe chống ồn</button>
+                            <button class="hint-chip" data-query="iphne">iphne (fuzzy!)</button>
+                            <button class="hint-chip" data-query="samsug">samsug (fuzzy!)</button>
+                            <button class="hint-chip" data-query="chuot khong day">chuot khong day</button>
+                            <button class="hint-chip" data-query="ban phim co">ban phim co</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="pagination" id="pagination"></div>
+        </section>
+    </main>
+
+    <!-- Speed Comparison Section -->
+    <section class="speed-section" id="speedSection">
+        <div class="speed-container">
+            <h2 class="section-title">⚡ So Sánh Tốc Độ: Elasticsearch vs SQL</h2>
+            <p class="section-subtitle">Cùng query, cùng dữ liệu — khác biệt "một trời một vực"</p>
+
+            <div class="speed-display">
+                <div class="speed-card es-card">
+                    <div class="speed-label">🔍 Elasticsearch</div>
+                    <div class="speed-bar-wrapper">
+                        <div class="speed-bar es-bar" id="esBar"></div>
+                    </div>
+                    <div class="speed-value" id="esSpeed">—</div>
+                    <div class="speed-results" id="esResults">— kết quả</div>
+                </div>
+                <div class="speed-vs">VS</div>
+                <div class="speed-card sql-card">
+                    <div class="speed-label">🐢 SQL (LIKE '%...%')</div>
+                    <div class="speed-bar-wrapper">
+                        <div class="speed-bar sql-bar" id="sqlBar"></div>
+                    </div>
+                    <div class="speed-value" id="sqlSpeed">—</div>
+                    <div class="speed-results" id="sqlResults">— kết quả</div>
+                </div>
+            </div>
+
+            <div class="speed-verdict" id="speedVerdict"></div>
+            <p class="speed-note">* Thời gian bao gồm cả network round-trip. Elasticsearch sử dụng inverted index, SQL dùng full table scan với LIKE.</p>
+        </div>
+    </section>
+
+    <!-- Features Footer -->
+    <footer class="features-footer">
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="feature-icon">🔮</span>
+                <h4>Fuzzy Search</h4>
+                <p>Gõ sai chính tả vẫn tìm đúng kết quả</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">⌨️</span>
+                <h4>Autocomplete</h4>
+                <p>Gợi ý realtime khi gõ từng ký tự</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🖍️</span>
+                <h4>Highlighting</h4>
+                <p>Bôi vàng từ khóa trong kết quả</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">📊</span>
+                <h4>Faceted Search</h4>
+                <p>Lọc đa chiều: danh mục, giá, rating</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🚀</span>
+                <h4>&lt; 50ms</h4>
+                <p>Phản hồi dưới 50ms trên ngàn bản ghi</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🇻🇳</span>
+                <h4>Tiếng Việt</h4>
+                <p>Hỗ trợ tìm kiếm không dấu</p>
+            </div>
+        </div>
+        <p class="footer-credit">⚡ ThunderSearch Demo — Powered by Elasticsearch + FastAPI + Vanilla JS</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
